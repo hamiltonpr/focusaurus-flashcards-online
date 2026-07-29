@@ -332,6 +332,32 @@ export default function StackEditScreen({
     </AppPressable>
   )
 
+  const renderDrawingToggle = (embeddedStyle: boolean) => (
+    <AppPressable
+      style={embeddedStyle ? styles.notificationRowEmbedded : styles.notificationRowClassic}
+      onPress={() =>
+        setStackSettings({
+          ...stackSettings,
+          drawingEnabled: !stackSettings.drawingEnabled,
+        })
+      }
+    >
+      <View
+        style={[styles.notificationCheckbox, stackSettings.drawingEnabled && styles.notificationCheckboxOn]}
+      />
+      <View style={styles.notificationCopy}>
+        <Text style={embeddedStyle ? styles.settingExplainTitle : styles.classicSettingTitle}>
+          Finger drawing
+        </Text>
+        <Text style={embeddedStyle ? styles.settingExplainBody : styles.classicSettingBody}>
+          Add a writing pad on each card so you can practice strokes (like kanji) with your
+          finger. Drawing stays while you flip to compare, then clears the next time that card
+          appears.
+        </Text>
+      </View>
+    </AppPressable>
+  )
+
   const startEditingCard = useCallback((card: Card) => {
     setEditingId(card.id)
     setEditFront(card.front)
@@ -404,6 +430,7 @@ export default function StackEditScreen({
         <View style={styles.editBlock}>
           <Text style={styles.blockHeading}>Session settings</Text>
           {renderNotificationToggle(true)}
+          {renderDrawingToggle(true)}
           {SESSION_SETTING_FIELDS.map((field) => (
             <View key={field.key} style={styles.settingExplainRow}>
               <Text style={styles.settingExplainTitle}>{field.title}</Text>
@@ -490,6 +517,7 @@ export default function StackEditScreen({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Session settings</Text>
           {renderNotificationToggle(false)}
+          {renderDrawingToggle(false)}
           {SESSION_SETTING_FIELDS.map((field) => (
             <View key={field.key} style={styles.classicSettingBlock}>
               <Text style={styles.classicSettingTitle}>{field.title}</Text>

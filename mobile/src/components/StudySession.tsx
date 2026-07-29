@@ -131,6 +131,7 @@ export default function StudySession({
               onKnown={markKnown}
               onUnknown={markUnknown}
               knownWords={stack.cards.filter((c) => c.cardType === 2).map((c) => c.front)}
+              drawingEnabled={stack.stackSettings?.drawingEnabled === true}
               expanded
             />
           ) : (

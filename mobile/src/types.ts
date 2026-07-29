@@ -69,6 +69,8 @@ export interface StackSettings {
   shortTermSize: number    // default 5
   wrongStreakLimit: number // default 3
   notificationsEnabled?: boolean // default true when global notifications are on
+  /** When true, study sessions show a finger-drawing pad for writing practice (e.g. kanji). */
+  drawingEnabled?: boolean
 }
 
 export interface StudyGoal {

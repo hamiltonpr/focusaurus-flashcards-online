@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import AppPressable from "./AppPressable"
+import DrawingCanvas, { type Stroke } from "./DrawingCanvas"
 import type { SessionCard } from "../hooks/use-study-session"
 import { colors, radius } from "../theme/colors"
 
@@ -15,6 +16,8 @@ interface FlashCardProps {
   knownLabel?: string
   unknownLabel?: string
   expanded?: boolean
+  /** Finger-drawing pad for writing practice (e.g. kanji). */
+  drawingEnabled?: boolean
 }
 
 export default function FlashCard({
@@ -28,6 +31,7 @@ export default function FlashCard({
   knownLabel = "Knew It",
   unknownLabel = "Didn't Know",
   expanded = false,
+  drawingEnabled = false,
 }: FlashCardProps) {
   const { height: windowHeight } = useWindowDimensions()
   const { card, sessionType } = sessionCard
@@ -39,12 +43,25 @@ export default function FlashCard({
   const [sentence, setSentence] = useState<string | null>(null)
   const [loadingSentence, setLoadingSentence] = useState(false)
   const [sentenceError, setSentenceError] = useState<string | null>(null)
+  const [strokes, setStrokes] = useState<Stroke[]>([])
   const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim()
 
   useEffect(() => {
     setSentence(null)
     setSentenceError(null)
+    // Fresh pad whenever this card is shown again (do not persist across visits).
+    setStrokes([])
   }, [card.id])
+
+  const showSentence = () => {
+    const stored = card.exampleSentence?.trim()
+    if (stored) {
+      setSentence(stored)
+      setSentenceError(null)
+      return
+    }
+    generateSentence()
+  }
 
   const generateSentence = async () => {
     if (!apiBase) {
@@ -81,9 +98,11 @@ export default function FlashCard({
         key={i}
         style={[
           primary && i === 0
-            ? expanded
-              ? styles.cardTextPrimaryExpanded
-              : styles.cardTextPrimary
+            ? drawingEnabled
+              ? styles.cardTextWithDrawing
+              : expanded
+                ? styles.cardTextPrimaryExpanded
+                : styles.cardTextPrimary
             : styles.cardTextSecondary,
           !primary && i > 0 && styles.cardLineDivider,
         ]}
@@ -92,22 +111,59 @@ export default function FlashCard({
       </Text>
     ))
 
+  const promptBlock = (
+    <>
+      <Text style={[styles.label, drawingEnabled && styles.labelCompact]}>
+        {isFlipped ? backLabel : frontLabel}
+      </Text>
+      <View style={styles.textBlock}>
+        {renderLines(isFlipped ? backText : frontText, true)}
+      </View>
+      <Text style={[styles.hint, drawingEnabled && styles.hintCompact]}>
+        {isFlipped ? "Tap to flip back" : "Tap to reveal"}
+      </Text>
+    </>
+  )
+
   return (
     <View style={[styles.container, expanded && styles.containerExpanded]}>
-      <AppPressable
-        style={[styles.card, { minHeight: cardMinHeight }, expanded && styles.cardExpanded]}
-        onPress={isFlipped ? onUnflip : onFlip}
-      >
-        <Text style={styles.label}>{isFlipped ? backLabel : frontLabel}</Text>
-        <View style={styles.textBlock}>
-          {renderLines(isFlipped ? backText : frontText, true)}
+      {drawingEnabled ? (
+        <View
+          style={[
+            styles.card,
+            styles.cardWithDrawing,
+            expanded && { minHeight: Math.max(200, windowHeight * 0.28) },
+          ]}
+        >
+          <View style={styles.drawingRow}>
+            <AppPressable
+              style={styles.promptSide}
+              onPress={isFlipped ? onUnflip : onFlip}
+            >
+              {promptBlock}
+            </AppPressable>
+            <View style={styles.drawingSide}>
+              <DrawingCanvas
+                strokes={strokes}
+                onChange={setStrokes}
+                readOnly={isFlipped}
+                style={styles.drawingPad}
+              />
+            </View>
+          </View>
         </View>
-        <Text style={styles.hint}>{isFlipped ? "Tap to flip back" : "Tap to reveal"}</Text>
-      </AppPressable>
+      ) : (
+        <AppPressable
+          style={[styles.card, { minHeight: cardMinHeight }, expanded && styles.cardExpanded]}
+          onPress={isFlipped ? onUnflip : onFlip}
+        >
+          {promptBlock}
+        </AppPressable>
+      )}
 
       <View style={styles.sentenceArea}>
         {!sentence && !loadingSentence && (
-          <AppPressable style={styles.sentenceBtn} onPress={generateSentence}>
+          <AppPressable style={styles.sentenceBtn} onPress={showSentence}>
             <Text style={styles.sentenceBtnText}>See it in a sentence</Text>
           </AppPressable>
         )}
@@ -123,11 +179,7 @@ export default function FlashCard({
 
       {isFlipped ? (
         <View style={styles.actions}>
-          <AppPressable
-            style={[styles.actionBtn, styles.unknownBtn]}
-            onPress={onUnknown}
-           
-          >
+          <AppPressable style={[styles.actionBtn, styles.unknownBtn]} onPress={onUnknown}>
             <Text style={styles.unknownText}>{unknownLabel}</Text>
           </AppPressable>
           <AppPressable style={[styles.actionBtn, styles.knownBtn]} onPress={onKnown}>
@@ -174,12 +226,48 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
     paddingHorizontal: 28,
   },
+  cardWithDrawing: {
+    alignItems: "stretch",
+    justifyContent: "center",
+    minHeight: 0,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+  },
+  drawingRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    flex: 1,
+    minHeight: 168,
+    gap: 8,
+  },
+  promptSide: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignSelf: "stretch",
+  },
+  drawingSide: {
+    justifyContent: "center",
+    alignItems: "center",
+    flexShrink: 0,
+    paddingVertical: 4,
+  },
+  drawingPad: {
+    width: 140,
+  },
   label: {
     fontSize: 11,
     color: colors.muted,
     textTransform: "uppercase",
     letterSpacing: 1,
     marginBottom: 12,
+    textAlign: "center",
+  },
+  labelCompact: {
+    marginBottom: 8,
   },
   textBlock: {
     alignItems: "center",
@@ -198,6 +286,13 @@ const styles = StyleSheet.create({
     color: colors.foreground,
     lineHeight: 42,
   },
+  cardTextWithDrawing: {
+    fontSize: 30,
+    fontWeight: "700",
+    textAlign: "center",
+    color: colors.foreground,
+    lineHeight: 38,
+  },
   cardTextSecondary: {
     fontSize: 18,
     color: colors.muted,
@@ -213,6 +308,11 @@ const styles = StyleSheet.create({
     marginTop: 20,
     fontSize: 13,
     color: colors.mutedLight,
+    textAlign: "center",
+  },
+  hintCompact: {
+    marginTop: 12,
+    fontSize: 12,
   },
   actions: {
     flexDirection: "row",
